@@ -21,3 +21,13 @@ SURI fue fundada en 2025 en Buenos Aires por Pablo Molteni y Fede Tozzi. Trabaja
 - Email: info@suri.lat
 - LinkedIn: https://www.linkedin.com/company/suri-ia/
 - Diagnóstico inicial online: https://diagnostico.suri.lat
+
+## English
+
+SURI also has an English version of its website for international clients. SURI is an artificial intelligence and process automation consultancy based in Buenos Aires, Argentina, working in English and Spanish.
+
+- [Home](https://www.suri.lat/en): overview of SURI, its services and frequently asked questions.
+- [AI-powered process automation](https://www.suri.lat/en/process-automation): design, implementation and maintenance of automated workflows, plus technical mentoring for in-house teams.
+- [Artificial intelligence training for companies](https://www.suri.lat/en/ai-training): 80% hands-on training for non-technical teams, in person in Buenos Aires or online.
+- [Digital maturity assessment](https://www.suri.lat/en/diagnostic): evaluation of 6 dimensions of the organization with an executive report and a prioritized roadmap in 3 horizons.
+- [About us](https://www.suri.lat/en/about): SURI's story, working principles and founding team.

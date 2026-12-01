@@ -3,8 +3,11 @@ import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import logoHColor from './assets/logos/logo-h-color.svg'
 import logoHBlanco from './assets/logos/logo-h-blanco.svg'
 import { track } from './analytics.js'
-import { homeFaqs, automatizacionFaqs, capacitacionFaqs, diagnosticoFaqs } from './content/faqs.js'
 import { founders } from './content/team.js'
+import { LANGS, routes, langOf, routeKeyOf } from './i18n/routes.js'
+import { LangProvider, useLang, useT, usePath } from './i18n/index.jsx'
+
+// All visible copy lives in src/i18n/es.jsx and src/i18n/en.jsx (FAQs in src/content/faqs*.js).
 
 /* ─── Scroll reveal hook ─── */
 function useReveal() {
@@ -26,14 +29,39 @@ function ScrollToTop() {
   return null
 }
 
+/* ─── Language toggle: links to the same page in the other language ─── */
+function LangSwitch({ className = '' }) {
+  const lang = useLang()
+  const t = useT()
+  const { pathname } = useLocation()
+  const other = lang === 'es' ? 'en' : 'es'
+  const href = routes[routeKeyOf(pathname) || 'home'][other]
+
+  return (
+    <a
+      href={href}
+      hrefLang={other}
+      lang={other}
+      aria-label={t.nav.switchAria}
+      className={`text-sm font-semibold text-gray-700 hover:text-[#0061FC] border border-gray-200 rounded-full px-3 py-1 transition-colors duration-200 ${className}`}
+    >
+      {t.nav.switchLabel}
+    </a>
+  )
+}
+
 /* ─── Navbar ─── */
 function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const location = useLocation()
-  const isHome = location.pathname === '/'
-  const isDiag = location.pathname === '/diagnostico'
-  const hasContact = ['/', '/automatizacion-de-procesos', '/capacitacion-ia', '/nosotros'].includes(location.pathname)
+  const t = useT()
+  const path = usePath()
+  const { ids } = t
+  const home = path('home')
+  const isHome = location.pathname === home
+  const isDiag = location.pathname === path('diagnostico')
+  const hasContact = ['home', 'automatizacion', 'capacitacion', 'nosotros'].map(path).includes(location.pathname)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40)
@@ -41,20 +69,22 @@ function Navbar() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  const homeAnchor = id => (isHome ? `#${id}` : `${home}#${id}`)
+
   const links = [
-    { label: 'Servicios', href: isHome ? '#servicios' : '/#servicios' },
-    { label: 'Cómo trabajamos', href: isHome ? '#proceso' : '/#proceso' },
-    { label: 'Para quién', href: isHome ? '#audiencia' : '/#audiencia' },
-    { label: 'Diagnóstico', href: '/diagnostico' },
+    { label: t.nav.services, href: homeAnchor(ids.servicios) },
+    { label: t.nav.how, href: homeAnchor(ids.proceso) },
+    { label: t.nav.forWhom, href: homeAnchor(ids.audiencia) },
+    { label: t.nav.diag, href: path('diagnostico') },
   ]
 
-  const ctaHref = isDiag ? '#contacto-diagnostico' : hasContact ? '#contacto' : '/#contacto'
-  const ctaLabel = 'Hablemos'
+  const ctaHref = isDiag ? `#${ids.contactoDiag}` : hasContact ? `#${ids.contacto}` : `${home}#${ids.contacto}`
+  const ctaLabel = t.nav.cta
 
   return (
     <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'bg-white shadow-sm' : 'bg-white border-b border-gray-100'}`}>
       <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-        <a href="/" className="flex items-center">
+        <a href={home} className="flex items-center">
           <img src={logoHColor} alt="SURI" className="h-7 w-auto" />
         </a>
 
@@ -69,6 +99,7 @@ function Navbar() {
               {l.label}
             </a>
           ))}
+          <LangSwitch />
           <a
             href={ctaHref}
             data-ritmo="arrow"
@@ -78,17 +109,20 @@ function Navbar() {
           </a>
         </div>
 
-        {/* Mobile hamburger */}
-        <button
-          className="md:hidden p-2 text-gray-800"
-          onClick={() => setOpen(!open)}
-          aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
-          aria-expanded={open}
-        >
-          <div className="w-5 h-0.5 mb-1.5 bg-gray-800" />
-          <div className="w-5 h-0.5 mb-1.5 bg-gray-800" />
-          <div className="w-5 h-0.5 bg-gray-800" />
-        </button>
+        {/* Mobile: language toggle + hamburger */}
+        <div className="md:hidden flex items-center gap-2">
+          <LangSwitch />
+          <button
+            className="p-2 text-gray-800"
+            onClick={() => setOpen(!open)}
+            aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
+            aria-expanded={open}
+          >
+            <div className="w-5 h-0.5 mb-1.5 bg-gray-800" />
+            <div className="w-5 h-0.5 mb-1.5 bg-gray-800" />
+            <div className="w-5 h-0.5 bg-gray-800" />
+          </button>
+        </div>
       </div>
 
       {/* Mobile menu */}
@@ -108,11 +142,10 @@ function Navbar() {
 
 /* ─── Footer ─── */
 function Footer() {
-  const services = [
-    { label: 'Automatización de procesos', href: '/automatizacion-de-procesos' },
-    { label: 'Capacitación en IA', href: '/capacitacion-ia' },
-    { label: 'Diagnóstico de madurez digital', href: '/diagnostico' },
-  ]
+  const t = useT()
+  const path = usePath()
+  const f = t.footer
+  const services = ['automatizacion', 'capacitacion', 'diagnostico'].map(k => ({ label: f.services[k], href: path(k) }))
 
   return (
     <footer className="bg-[#0D0D14] pt-12 pb-8 px-6">
@@ -120,11 +153,11 @@ function Footer() {
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4 mb-10">
           <div>
             <img src={logoHBlanco} alt="SURI" className="h-6 w-auto mb-4" />
-            <p className="text-gray-400 text-sm leading-relaxed">Automatización de procesos e IA para empresas.</p>
-            <p className="text-gray-400 text-sm mt-1">Buenos Aires, Argentina</p>
+            <p className="text-gray-400 text-sm leading-relaxed">{f.tagline}</p>
+            <p className="text-gray-400 text-sm mt-1">{f.location}</p>
           </div>
           <div>
-            <p className="text-white text-sm font-semibold mb-3">Servicios</p>
+            <p className="text-white text-sm font-semibold mb-3">{f.servicesTitle}</p>
             <ul className="flex flex-col gap-2">
               {services.map(s => (
                 <li key={s.href}>
@@ -136,11 +169,11 @@ function Footer() {
           <div>
             <p className="text-white text-sm font-semibold mb-3">SURI</p>
             <ul className="flex flex-col gap-2">
-              <li><a href="/nosotros" className="text-gray-400 text-sm hover:text-white transition-colors">Nosotros</a></li>
+              <li><a href={path('nosotros')} className="text-gray-400 text-sm hover:text-white transition-colors">{f.about}</a></li>
             </ul>
           </div>
           <div>
-            <p className="text-white text-sm font-semibold mb-3">Contacto</p>
+            <p className="text-white text-sm font-semibold mb-3">{f.contactTitle}</p>
             <ul className="flex flex-col gap-2">
               <li><a href="mailto:info@suri.lat" className="text-gray-400 text-sm hover:text-white transition-colors">info@suri.lat</a></li>
               <li><a href="https://www.linkedin.com/company/suri-ia/" target="_blank" rel="noopener noreferrer" className="text-gray-400 text-sm hover:text-white transition-colors">LinkedIn</a></li>
@@ -148,8 +181,8 @@ function Footer() {
           </div>
         </div>
         <div className="border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <p className="text-gray-400 text-xs">© {new Date().getFullYear()} SURI. Todos los derechos reservados.</p>
-          <p className="text-gray-400 text-xs">Hecho con intención, no solo con IA.</p>
+          <p className="text-gray-400 text-xs">© {new Date().getFullYear()} SURI. {f.rights}</p>
+          <p className="text-gray-400 text-xs">{f.motto}</p>
         </div>
       </div>
     </footer>
@@ -296,17 +329,12 @@ function StepsSection({ id, eyebrow, title, subtitle, steps, footerTitle, footer
 }
 
 /* ─── FAQ ─── */
-function FaqSection({
-  faqs,
-  bg = 'bg-white',
-  eyebrow = 'FAQ',
-  title = <>Preguntas <span className="gradient-text">frecuentes</span></>,
-  fix = false,
-}) {
+function FaqSection({ faqs, bg = 'bg-white', eyebrow, title, fix = false }) {
+  const t = useT()
   return (
-    <section id="preguntas-frecuentes" className={`py-24 ${bg}`}>
+    <section id={t.ids.faq} className={`py-24 ${bg}`}>
       <div className="max-w-3xl mx-auto px-6">
-        <SectionHeader eyebrow={eyebrow} title={title} fix={fix} />
+        <SectionHeader eyebrow={eyebrow ?? t.faqDefault.eyebrow} title={title ?? t.faqDefault.title} fix={fix} />
         <div className="flex flex-col gap-3">
           {faqs.map(f => (
             <details key={f.q} className="reveal group bg-[#F8F9FF] rounded-2xl px-6 py-5 open:shadow-md transition-shadow duration-300">
@@ -323,12 +351,110 @@ function FaqSection({
   )
 }
 
+/* ─── Contact form (shared by the general and diagnostic contact sections) ─── */
+function useContactForm(source, formName) {
+  const lang = useLang()
+  const [form, setForm] = useState({ name: '', email: '', message: '' })
+  const [status, setStatus] = useState(null)
+
+  const handleChange = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }))
+
+  const handleSubmit = async e => {
+    e.preventDefault()
+    setStatus('sending')
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name,
+          email: form.email,
+          message: source ? `[${source}]\n\n${form.message}` : form.message,
+          lang,
+        }),
+      })
+      if (res.ok) {
+        setStatus('ok'); setForm({ name: '', email: '', message: '' })
+        track('generate_lead', { form_name: formName, page_path: window.location.pathname, language: lang })
+      }
+      else setStatus('error')
+    } catch { setStatus('error') }
+  }
+
+  return { form, status, handleChange, handleSubmit }
+}
+
+function ContactForm({ idPrefix, messagePh, submitLabel, source, formName }) {
+  const c = useT().contact
+  const { form, status, handleChange, handleSubmit } = useContactForm(source, formName)
+  const inputClass = 'w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#A37EF7]/40 focus:border-[#A37EF7] transition-all'
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div>
+        <label htmlFor={`${idPrefix}-name`} className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">{c.name}</label>
+        <input type="text" id={`${idPrefix}-name`} name="name" autoComplete="name" required value={form.name} onChange={handleChange} placeholder={c.namePh}
+          className={inputClass} />
+      </div>
+      <div>
+        <label htmlFor={`${idPrefix}-email`} className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">{c.email}</label>
+        <input type="email" id={`${idPrefix}-email`} name="email" autoComplete="email" required value={form.email} onChange={handleChange} placeholder={c.emailPh}
+          className={inputClass} />
+      </div>
+      <div>
+        <label htmlFor={`${idPrefix}-message`} className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">{c.message}</label>
+        <textarea id={`${idPrefix}-message`} name="message" required rows={3} value={form.message} onChange={handleChange} placeholder={messagePh}
+          className={`${inputClass} resize-none`} />
+      </div>
+
+      {status === 'ok' && <p className="text-green-600 text-sm font-medium text-center py-2">{c.ok}</p>}
+      {status === 'error' && <p className="text-red-500 text-sm text-center py-2">{c.error}<span className="font-semibold">info@suri.lat</span></p>}
+
+      <button type="submit" disabled={status === 'sending'}
+        className="w-full py-3.5 rounded-xl gradient-bg text-white font-bold text-sm hover:opacity-90 transition-all disabled:opacity-60 disabled:cursor-not-allowed">
+        {status === 'sending' ? c.sending : submitLabel}
+      </button>
+    </form>
+  )
+}
+
+function CheckList({ items }) {
+  return (
+    <ul className="flex flex-col gap-3">
+      {items.map(item => (
+        <li key={item} className="flex items-center gap-3 text-sm text-white/80">
+          <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-3 h-3">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+          </div>
+          {item}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ContactLinks() {
+  return (
+    <div className="reveal mt-12 flex flex-wrap justify-center gap-8 text-white/60 text-sm">
+      <a href="https://www.suri.lat" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">www.suri.lat</a>
+      <span className="text-white/30">·</span>
+      <a href="mailto:info@suri.lat" className="hover:text-white transition-colors">info@suri.lat</a>
+      <span className="text-white/30">·</span>
+      <a href="https://www.linkedin.com/company/suri-ia/" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">LinkedIn</a>
+    </div>
+  )
+}
+
 /* ══════════════════════════════════════════════
    HOME PAGE SECTIONS
    ══════════════════════════════════════════════ */
 
 /* ─── Hero ─── */
 function Hero() {
+  const t = useT()
+  const h = t.home.hero
   return (
     <section className="relative min-h-screen flex items-center overflow-hidden noise">
       <div className="absolute inset-0 gradient-bg" />
@@ -338,7 +464,7 @@ function Hero() {
       <div className="relative max-w-6xl mx-auto px-6 py-32 text-white">
         <div className="max-w-3xl">
           <div className="animate-fade-up flex flex-wrap gap-3 mb-8">
-            {['IA', 'AUTOMATIZACIÓN', 'PROCESOS'].map(tag => (
+            {h.tags.map(tag => (
               <span key={tag} className="px-4 py-1.5 rounded-full border border-white/30 text-sm font-semibold tracking-widest">
                 {tag}
               </span>
@@ -346,19 +472,19 @@ function Hero() {
           </div>
 
           <h1 data-ritmo="lines" className="animate-fade-up-delay-1 text-5xl md:text-7xl font-extrabold leading-[1.05] mb-6">
-            Automatización inteligente para empresas que quieren escalar
+            {h.title}
           </h1>
 
           <p className="animate-fade-up-delay-2 text-xl md:text-2xl font-medium text-white/80 mb-10 max-w-xl">
-            Convertimos procesos manuales en sistemas automáticos, eficientes y escalables. Sin complejidad técnica. Desde Buenos Aires, para empresas de todo el país y Latinoamérica.
+            {h.subtitle}
           </p>
 
           <div className="animate-fade-up-delay-3 flex flex-wrap gap-4">
-            <a href="#contacto" data-ritmo="arrow" className="px-8 py-4 rounded-full bg-white text-[#0061FC] font-bold text-base hover:scale-105 transition-transform duration-200 shadow-lg">
-              Hablemos
+            <a href={`#${t.ids.contacto}`} data-ritmo="arrow" className="px-8 py-4 rounded-full bg-white text-[#0061FC] font-bold text-base hover:scale-105 transition-transform duration-200 shadow-lg">
+              {h.primary}
             </a>
-            <a href="#servicios" className="px-8 py-4 rounded-full border border-white/40 text-white font-semibold text-base hover:bg-white/10 transition-all duration-200">
-              Ver servicios
+            <a href={`#${t.ids.servicios}`} className="px-8 py-4 rounded-full border border-white/40 text-white font-semibold text-base hover:bg-white/10 transition-all duration-200">
+              {h.secondary}
             </a>
           </div>
           {/* F4 (ritmo-visual-fixes.css): online diagnostic CTA. Adds copy taken from /diagnostico,
@@ -375,66 +501,47 @@ function Hero() {
 }
 
 /* ─── Problem ─── */
+const problemIcons = [
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7 text-[#A37EF7]">
+    <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+  </svg>,
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7 text-[#A37EF7]">
+    <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+  </svg>,
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7 text-[#A37EF7]">
+    <rect x="2" y="3" width="8" height="8" rx="1"/><rect x="14" y="3" width="8" height="8" rx="1"/><rect x="2" y="13" width="8" height="8" rx="1"/><rect x="14" y="13" width="8" height="8" rx="1"/>
+  </svg>,
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7 text-[#A37EF7]">
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+  </svg>,
+]
+
 function Problem() {
-  const problems = [
-    {
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7 text-[#A37EF7]">
-          <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-        </svg>
-      ),
-      title: 'Tiempo perdido', desc: 'Se pierden horas en tareas repetitivas que no aportan valor estratégico.'
-    },
-    {
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7 text-[#A37EF7]">
-          <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-        </svg>
-      ),
-      title: 'Operación costosa', desc: 'La operación consume más tiempo y recursos del que debería invertirse.'
-    },
-    {
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7 text-[#A37EF7]">
-          <rect x="2" y="3" width="8" height="8" rx="1"/><rect x="14" y="3" width="8" height="8" rx="1"/><rect x="2" y="13" width="8" height="8" rx="1"/><rect x="14" y="13" width="8" height="8" rx="1"/>
-        </svg>
-      ),
-      title: 'Información fragmentada', desc: 'Los datos viven en sistemas desconectados, dificultando la toma de decisiones.'
-    },
-    {
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-7 h-7 text-[#A37EF7]">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-        </svg>
-      ),
-      title: 'Resistencia al cambio', desc: 'Adoptar nuevas formas de trabajar genera fricción interna que frena la transformación.'
-    },
-  ]
+  const p = useT().home.problem
 
   return (
     <section className="bg-[#0D0D14] pt-24 pb-24 relative overflow-hidden">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-px bg-gradient-to-r from-transparent via-[#A37EF7]/40 to-transparent" />
       <div className="max-w-6xl mx-auto px-6">
         <div className="text-center mb-16">
-          <p data-ritmo-fix="eyebrow" className="reveal text-[#A37EF7] font-semibold tracking-widest text-sm mb-4 uppercase">El problema</p>
+          <p data-ritmo-fix="eyebrow" className="reveal text-[#A37EF7] font-semibold tracking-widest text-sm mb-4 uppercase">{p.eyebrow}</p>
           <h2 data-ritmo-fix="section-title" className="reveal text-4xl md:text-5xl font-extrabold text-white leading-tight">
-            Las empresas crecen.<br />
-            <span className="gradient-text">Los procesos no siempre acompañan.</span>
+            {p.title}
           </h2>
           <p className="reveal text-gray-400 mt-4 max-w-xl mx-auto text-lg">
-            Tareas manuales, operación pesada y equipos sobrecargados terminan frenando el crecimiento que tu organización necesita.
+            {p.subtitle}
           </p>
         </div>
 
         <div data-ritmo="stagger" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {problems.map((p, i) => (
+          {p.items.map((item, i) => (
             <div
-              key={p.title}
+              key={item.title}
               className={`reveal reveal-delay-${i + 1} bg-white/5 border border-white/10 rounded-2xl p-6 hover:bg-white/8 hover:border-[#A37EF7]/30 transition-all duration-300`}
             >
-              <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center mb-4">{p.icon}</div>
-              <h3 className="text-white font-bold text-lg mb-2">{p.title}</h3>
-              <p className="text-gray-400 text-sm leading-relaxed">{p.desc}</p>
+              <div className="w-12 h-12 rounded-xl bg-white/10 flex items-center justify-center mb-4">{problemIcons[i]}</div>
+              <h3 className="text-white font-bold text-lg mb-2">{item.title}</h3>
+              <p className="text-gray-400 text-sm leading-relaxed">{item.desc}</p>
             </div>
           ))}
         </div>
@@ -445,36 +552,34 @@ function Problem() {
 
 /* ─── What is SURI ─── */
 function WhatIsSuri() {
-  const pillars = [
-    { color: 'bg-[#0061FC]', title: 'Simple', desc: 'Soluciones comprensibles y accesibles para todo el equipo.' },
-    { color: 'bg-[#A37EF7]', title: 'Sin fricción', desc: 'Integración natural con tus sistemas, sin complejidad técnica.' },
-    { color: 'bg-[#F58CF5]', title: 'Rápido', desc: 'Implementación ágil con resultados medibles desde el día uno.' },
-  ]
+  const t = useT()
+  const w = t.home.what
+  const colors = ['bg-[#0061FC]', 'bg-[#A37EF7]', 'bg-[#F58CF5]']
 
   return (
-    <section id="suri" data-ritmo-tone="#FFFFFF" className="py-24 bg-white">
+    <section id={t.ids.suri} data-ritmo-tone="#FFFFFF" className="py-24 bg-white">
       <div className="max-w-6xl mx-auto px-6">
         <div className="grid lg:grid-cols-2 gap-16 items-center">
           <div>
-            <p data-ritmo-fix="eyebrow" className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">¿Para qué estamos?</p>
+            <p data-ritmo-fix="eyebrow" className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">{w.eyebrow}</p>
             <h2 data-ritmo-fix="section-title" className="reveal text-4xl md:text-5xl font-extrabold leading-tight mb-6 text-[#0D0D0D]">
-              <span className="gradient-text">Acompañamos a las organizaciones a operar mejor.</span>
+              {w.title}
             </h2>
             <p className="reveal text-gray-600 text-lg leading-relaxed mb-8">
-              SURI ayuda a empresas a automatizar tareas repetitivas mediante flujos inteligentes e inteligencia artificial aplicada. La IA es un medio — poderoso cuando se aplica con criterio estratégico.
+              {w.text}
             </p>
             <div data-ritmo-fix="label" className="reveal inline-block px-5 py-3 rounded-xl bg-[#F8F9FF] border border-[#0061FC]/10 text-[#0061FC] font-medium text-sm">
-              Procesos escalables
+              {w.label}
             </div>
           </div>
 
           <div data-ritmo="stagger" className="flex flex-col gap-4">
-            {pillars.map((p, i) => (
+            {w.pillars.map((p, i) => (
               <div
                 key={p.title}
                 className={`reveal reveal-delay-${i + 1} flex items-start gap-4 bg-[#F8F9FF] rounded-2xl p-5 hover:shadow-md transition-shadow duration-300`}
               >
-                <div className={`${p.color} w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0`}>
+                <div className={`${colors[i]} w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0`}>
                   <div className="w-2 h-2 rounded-full bg-white" />
                 </div>
                 <div>
@@ -491,65 +596,27 @@ function WhatIsSuri() {
 }
 
 /* ─── Services ─── */
+// Layout per card, in the same order as the copy in home.services.items
+const serviceLayout = [
+  { color: '#0061FC', route: 'capacitacion', featured: false, mobileOrder: 2 },
+  { color: '#A37EF7', route: 'automatizacion', featured: true, mobileOrder: 1 },
+  { color: '#F58CF5', route: 'diagnostico', featured: false, mobileOrder: 3 },
+]
+
 function Services() {
   const [open, setOpen] = useState(null)
-
-  const services = [
-    {
-      color: '#0061FC',
-      title: 'Capacitación IA',
-      tagline: 'Enseñamos haciendo, no explicando.',
-      summary: 'Entrenamos a tu equipo con un enfoque 80% práctico, usando ejemplos de su propio día a día.',
-      details: [
-        { label: 'Curso general', desc: 'Fundamentos de IA aplicada para toda la organización.' },
-        { label: 'Cursos ad-hoc', desc: 'Formación personalizada por área o equipo dentro de tu empresa.' },
-        { label: 'Kit de recursos', desc: 'Consejos, herramientas e ideas que el equipo puede aplicar de inmediato.' },
-      ],
-      cta: 'Quiero capacitar a mi equipo',
-      ctaHref: '/capacitacion-ia',
-      featured: false,
-      mobileOrder: 2,
-    },
-    {
-      color: '#A37EF7',
-      title: 'Implementación',
-      tagline: 'Automatizaciones reales, funcionando en tu operación.',
-      summary: 'Construimos e implementamos los flujos automáticos. También acompañamos a tu equipo si quieren desarrollarlos ellos mismos.',
-      details: [
-        { label: 'Desarrollo SURI', desc: 'Nosotros diseñamos, construimos e implementamos la automatización.' },
-        { label: 'Mentoría técnica', desc: 'Tu equipo desarrolla la automatización y nosotros los acompañamos hora a hora.' },
-        { label: 'Mantenimiento continuo', desc: 'Nos ocupamos de que las implementaciones realizadas por SURI sigan funcionando.' },
-      ],
-      cta: 'Quiero implementar',
-      ctaHref: '/automatizacion-de-procesos',
-      featured: true,
-      mobileOrder: 1,
-    },
-    {
-      color: '#F58CF5',
-      title: 'Diagnóstico y Evaluación',
-      tagline: 'Entendemos tu operación antes de proponer cualquier cambio.',
-      summary: 'Entrevistamos a tu equipo, medimos la penetración real de IA y automatización, e identificamos oportunidades con ROI concreto.',
-      details: [
-        { label: 'AI Readiness Score', desc: 'Medición del nivel actual de adopción de IA en tu organización.' },
-        { label: 'Mapa de oportunidades', desc: 'Identificación de procesos automatizables con impacto estimado por proyecto.' },
-        { label: 'Plan de implementación', desc: 'Hoja de ruta priorizada: nombre, descripción, ROI, tiempo y fecha sugerida de inicio.' },
-        { label: 'Informe ejecutivo', desc: 'Documento con abstract, background, fortalezas, debilidades y recomendaciones accionables.' },
-      ],
-      cta: 'Quiero diagnosticar mi operación',
-      ctaHref: '/diagnostico',
-      featured: false,
-      mobileOrder: 3,
-    },
-  ]
+  const t = useT()
+  const path = usePath()
+  const copy = t.home.services
+  const services = copy.items.map((item, i) => ({ ...item, ...serviceLayout[i], ctaHref: path(serviceLayout[i].route) }))
 
   return (
-    <section id="servicios" data-ritmo-tone="#F8F9FF" className="py-24 bg-[#F8F9FF]">
+    <section id={t.ids.servicios} data-ritmo-tone="#F8F9FF" className="py-24 bg-[#F8F9FF]">
       <div className="max-w-6xl mx-auto px-6">
         <div className="text-center mb-16">
-          <p data-ritmo-fix="eyebrow" className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">Servicios</p>
+          <p data-ritmo-fix="eyebrow" className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">{copy.eyebrow}</p>
           <h2 data-ritmo-fix="section-title" className="reveal text-4xl md:text-5xl font-extrabold text-[#0D0D0D]">
-            ¿En qué podemos <span className="gradient-text">ayudarte?</span>
+            {copy.title}
           </h2>
         </div>
 
@@ -591,10 +658,10 @@ function Services() {
                     className="text-sm font-semibold transition-colors text-left flex items-center gap-1"
                     style={{ color: isOpen ? '#9ca3af' : s.color }}
                   >
-                    <span>{isOpen ? '↑ Menos detalle' : '↓ Ver más detalle'}</span>
+                    <span>{isOpen ? copy.less : copy.more}</span>
                   </button>
                   <a
-                    href={s.ctaHref || '#contacto'}
+                    href={s.ctaHref}
                     data-ritmo="arrow"
                     data-ritmo-fix={s.color === '#F58CF5' ? 'pink-cta' : undefined}
                     className="w-full text-center py-3 rounded-xl text-sm font-bold text-white transition-all duration-200 hover:opacity-90 hover:scale-[1.02]"
@@ -614,21 +681,18 @@ function Services() {
 
 /* ─── How we work ─── */
 function HowWeWork() {
-  const steps = [
-    { num: '1', title: 'Identificamos tareas repetitivas', desc: 'Analizamos tu operación actual y mapeamos todos los procesos que consumen tiempo sin aportar valor diferencial.' },
-    { num: '2', title: 'Diseñamos flujos inteligentes', desc: 'Construimos la arquitectura de automatización: qué se automatiza, cómo se conecta y qué métricas vamos a medir.' },
-    { num: '3', title: 'Implementamos y escalamos con IA', desc: 'Ponemos a funcionar los flujos, medimos el impacto y escalamos lo que funciona. Cada entregable es tangible y evaluable.' },
-  ]
+  const t = useT()
+  const h = t.home.how
 
   return (
     <StepsSection
-      id="proceso"
-      eyebrow="Metodología"
-      title={<>¿Cómo <span className="gradient-text">trabajamos?</span></>}
-      subtitle="Un proceso claro en tres pasos. Ordenado, medible y sin sorpresas."
-      steps={steps}
-      footerTitle="Claro · Ordenado · Medible"
-      footerText="Cada proyecto tiene métricas definidas, plazos concretos y entregables tangibles que podés evaluar."
+      id={t.ids.proceso}
+      eyebrow={h.eyebrow}
+      title={h.title}
+      subtitle={h.subtitle}
+      steps={h.steps}
+      footerTitle={h.footerTitle}
+      footerText={h.footerText}
       ritmo
     />
   )
@@ -636,39 +700,33 @@ function HowWeWork() {
 
 /* ─── For whom ─── */
 function ForWhom() {
-  const traits = [
-    { title: 'Valoran el enfoque consultivo', desc: 'Prefieren un socio estratégico antes que un proveedor de tecnología.' },
-    { title: 'Entienden que la eficiencia es estratégica', desc: 'Reconocen que optimizar la operación es clave para competir.' },
-    { title: 'Quieren modernizar su operación', desc: 'Buscan actualizar procesos sin generar disrupción en el día a día.' },
-    { title: 'Buscan optimizar presupuestos', desc: 'Necesitan hacer más con los recursos existentes.' },
-    { title: 'Necesitan escalar su operación', desc: 'Quieren crecer sin incrementar costos fijos significativamente.' },
-  ]
+  const t = useT()
+  const f = t.home.forWhom
 
   return (
-    <section id="audiencia" className="py-24 bg-[#F8F9FF]">
+    <section id={t.ids.audiencia} className="py-24 bg-[#F8F9FF]">
       <div className="max-w-6xl mx-auto px-6">
         <div className="grid lg:grid-cols-2 gap-16 items-center">
           <div>
-            <p data-ritmo-fix="eyebrow" className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">Nuestro cliente</p>
+            <p data-ritmo-fix="eyebrow" className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">{f.eyebrow}</p>
             <h2 data-ritmo-fix="section-title" className="reveal text-4xl md:text-5xl font-extrabold text-[#0D0D0D] leading-tight mb-6">
-              ¿Para quién<br />
-              <span className="gradient-text">es SURI?</span>
+              {f.title}
             </h2>
             <p className="reveal text-gray-500 text-lg leading-relaxed">
-              Trabajamos con empresas que buscan modernizar su operación sin perder el foco en el negocio.
+              {f.text}
             </p>
           </div>
 
           <div data-ritmo="stagger" className="flex flex-col gap-4">
-            {traits.map((t, i) => (
+            {f.traits.map((tr, i) => (
               <div
-                key={t.title}
+                key={tr.title}
                 className={`reveal reveal-delay-${i + 1} flex items-start gap-4 bg-white rounded-2xl px-5 py-4 shadow-sm hover:shadow-md transition-shadow duration-300`}
               >
                 <div className="mt-1 flex-shrink-0 w-5 h-5 rounded-full gradient-bg" />
                 <div>
-                  <p className="font-bold text-[#0D0D0D] text-sm">{t.title}</p>
-                  <p className="text-gray-500 text-xs mt-0.5">{t.desc}</p>
+                  <p className="font-bold text-[#0D0D0D] text-sm">{tr.title}</p>
+                  <p className="text-gray-500 text-xs mt-0.5">{tr.desc}</p>
                 </div>
               </div>
             ))}
@@ -682,53 +740,25 @@ function ForWhom() {
 /* ─── CTA / Contact ─── */
 const SCHEDULING_URL = 'https://calendar.app.google/wd3pFyhNQ5cvne6e9'
 
-function Contact({
-  eyebrow = '¿Listo para escalar?',
-  title = 'Empecemos a trabajar juntos.',
-  subtitle = 'Elegí cómo querés conectar con nosotros.',
-  source,
-  fix = false,
-}) {
-  const [form, setForm] = useState({ name: '', email: '', message: '' })
-  const [status, setStatus] = useState(null)
-
-  const handleChange = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }))
-
-  const handleSubmit = async e => {
-    e.preventDefault()
-    setStatus('sending')
-    try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: form.name,
-          email: form.email,
-          message: source ? `[${source}]\n\n${form.message}` : form.message,
-        }),
-      })
-      if (res.ok) {
-        setStatus('ok'); setForm({ name: '', email: '', message: '' })
-        track('generate_lead', { form_name: source || 'Contacto general', page_path: window.location.pathname })
-      }
-      else setStatus('error')
-    } catch { setStatus('error') }
-  }
+// source tags the lead email and stays in Spanish so leads read the same in the inbox and in GA
+function Contact({ eyebrow, title, subtitle, source, fix = false }) {
+  const t = useT()
+  const c = t.contact
 
   return (
-    <section id="contacto" className="relative py-24 overflow-hidden noise">
+    <section id={t.ids.contacto} className="relative py-24 overflow-hidden noise">
       <div className="absolute inset-0 gradient-bg" />
       <div className="absolute top-0 left-1/4 w-96 h-96 rounded-full bg-white/10 blur-3xl animate-float" />
       <div className="absolute bottom-0 right-1/4 w-64 h-64 rounded-full bg-white/10 blur-3xl" />
 
       <div className="relative max-w-5xl mx-auto px-6">
         <div className="text-center text-white mb-14">
-          <p data-ritmo-fix={fix ? 'eyebrow' : undefined} className="reveal text-white/70 font-semibold tracking-widest text-sm uppercase mb-4">{eyebrow}</p>
+          <p data-ritmo-fix={fix ? 'eyebrow' : undefined} className="reveal text-white/70 font-semibold tracking-widest text-sm uppercase mb-4">{eyebrow ?? c.eyebrow}</p>
           <h2 data-ritmo-fix={fix ? 'section-title' : undefined} className="reveal text-4xl md:text-5xl font-extrabold mb-4 leading-tight">
-            {title}
+            {title ?? c.title}
           </h2>
           <p className="reveal text-white/75 text-lg max-w-lg mx-auto">
-            {subtitle}
+            {subtitle ?? c.subtitle}
           </p>
         </div>
 
@@ -740,22 +770,11 @@ function Contact({
                   <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
                 </svg>
               </div>
-              <h3 className="text-2xl font-bold mb-3">Agendá una reunión</h3>
+              <h3 className="text-2xl font-bold mb-3">{c.scheduleTitle}</h3>
               <p className="text-white/70 text-sm leading-relaxed mb-6">
-                Reservá un espacio en nuestra agenda para una llamada de 30 minutos. Sin compromiso, sin formularios.
+                {c.scheduleText}
               </p>
-              <ul className="flex flex-col gap-3">
-                {['30 minutos, sin compromiso', 'Te contamos cómo podemos ayudarte', 'Respondemos todas tus preguntas'].map(item => (
-                  <li key={item} className="flex items-center gap-3 text-sm text-white/80">
-                    <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-3 h-3">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                    </div>
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <CheckList items={c.scheduleBullets} />
             </div>
             <a
               href={SCHEDULING_URL}
@@ -765,7 +784,7 @@ function Contact({
               data-ritmo="arrow"
               className="w-full text-center py-4 rounded-xl bg-white text-[#0061FC] font-bold text-sm hover:scale-[1.02] transition-transform duration-200 shadow-lg"
             >
-              Hablemos →
+              {c.scheduleCta}
             </a>
           </div>
 
@@ -776,45 +795,21 @@ function Contact({
                   <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
                 </svg>
               </div>
-              <h3 className="text-xl font-bold text-[#0D0D0D] mb-2">Escribinos</h3>
-              <p className="text-gray-500 text-sm">Te respondemos dentro de las 24 horas hábiles.</p>
+              <h3 className="text-xl font-bold text-[#0D0D0D] mb-2">{c.writeTitle}</h3>
+              <p className="text-gray-500 text-sm">{c.writeText}</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <div>
-                <label htmlFor="contact-name" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Nombre</label>
-                <input type="text" id="contact-name" name="name" autoComplete="name" required value={form.name} onChange={handleChange} placeholder="Tu nombre"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#A37EF7]/40 focus:border-[#A37EF7] transition-all" />
-              </div>
-              <div>
-                <label htmlFor="contact-email" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Correo electrónico</label>
-                <input type="email" id="contact-email" name="email" autoComplete="email" required value={form.email} onChange={handleChange} placeholder="tu@empresa.com"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#A37EF7]/40 focus:border-[#A37EF7] transition-all" />
-              </div>
-              <div>
-                <label htmlFor="contact-message" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Comentario</label>
-                <textarea id="contact-message" name="message" required rows={3} value={form.message} onChange={handleChange} placeholder="Contanos brevemente tu situación..."
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#A37EF7]/40 focus:border-[#A37EF7] transition-all resize-none" />
-              </div>
-
-              {status === 'ok' && <p className="text-green-600 text-sm font-medium text-center py-2">✓ Mensaje enviado. ¡Nos ponemos en contacto pronto!</p>}
-              {status === 'error' && <p className="text-red-500 text-sm text-center py-2">Hubo un error al enviar. Intentá de nuevo o escribinos a <span className="font-semibold">info@suri.lat</span></p>}
-
-              <button type="submit" disabled={status === 'sending'}
-                className="w-full py-3.5 rounded-xl gradient-bg text-white font-bold text-sm hover:opacity-90 transition-all disabled:opacity-60 disabled:cursor-not-allowed">
-                {status === 'sending' ? 'Enviando...' : 'Enviar mensaje'}
-              </button>
-            </form>
+            <ContactForm
+              idPrefix="contact"
+              messagePh={c.messagePh}
+              submitLabel={c.send}
+              source={source}
+              formName={source || 'Contacto general'}
+            />
           </div>
         </div>
 
-        <div className="reveal mt-12 flex flex-wrap justify-center gap-8 text-white/60 text-sm">
-          <a href="https://www.suri.lat" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">www.suri.lat</a>
-          <span className="text-white/30">·</span>
-          <a href="mailto:info@suri.lat" className="hover:text-white transition-colors">info@suri.lat</a>
-          <span className="text-white/30">·</span>
-          <a href="https://www.linkedin.com/company/suri-ia/" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">LinkedIn</a>
-        </div>
+        <ContactLinks />
       </div>
     </section>
   )
@@ -826,6 +821,8 @@ function Contact({
 
 /* ─── Diag Hero ─── */
 function DiagHero() {
+  const t = useT()
+  const h = t.diag.hero
   return (
     <section className="relative min-h-screen flex items-center overflow-hidden noise">
       <div className="absolute inset-0 gradient-bg" />
@@ -838,7 +835,7 @@ function DiagHero() {
           {/* Left — copy */}
           <div className="text-white">
             <div className="animate-fade-up flex flex-wrap gap-3 mb-8">
-              {['DIAGNÓSTICO', 'MADUREZ DIGITAL', 'PYMES'].map(tag => (
+              {h.tags.map(tag => (
                 <span key={tag} className="px-4 py-1.5 rounded-full border border-white/30 text-sm font-semibold tracking-widest">
                   {tag}
                 </span>
@@ -846,25 +843,25 @@ function DiagHero() {
             </div>
 
             <h1 className="animate-fade-up-delay-1 text-4xl md:text-5xl font-extrabold leading-[1.05] mb-6">
-              ¿Qué tan preparada está tu empresa para el mundo digital?
+              {h.title}
             </h1>
 
             <p className="animate-fade-up-delay-2 text-lg md:text-xl font-medium text-white/80 mb-10">
-              Nuestro diagnóstico de madurez digital evalúa 6 dimensiones clave de tu organización, mide la adopción real de tecnología e IA, y te entrega un plan de acción concreto para mejorar.
+              {h.subtitle}
             </p>
 
             <div className="animate-fade-up-delay-3 flex flex-wrap gap-4">
               <a
-                href="#contacto-diagnostico"
+                href={`#${t.ids.contactoDiag}`}
                 className="px-8 py-4 rounded-full bg-white text-[#0061FC] font-bold text-base hover:scale-105 transition-transform duration-200 shadow-lg"
               >
-                Solicitar diagnóstico
+                {h.primary}
               </a>
               <a
-                href="#como-funciona"
+                href={`#${t.ids.comoFunciona}`}
                 className="px-8 py-4 rounded-full border border-white/40 text-white font-semibold text-base hover:bg-white/10 transition-all duration-200"
               >
-                Ver cómo funciona
+                {h.secondary}
               </a>
             </div>
           </div>
@@ -878,7 +875,7 @@ function DiagHero() {
                 src="/scoring_1.webp"
                 width="1212"
                 height="810"
-                alt="Gráfico de araña con el puntaje de adopción tecnológica por dimensión"
+                alt={h.imgAlt}
                 className="relative rounded-2xl shadow-2xl w-full h-auto border border-white/20"
               />
             </div>
@@ -892,40 +889,34 @@ function DiagHero() {
 
 /* ─── Diag Qué es ─── */
 function DiagQueEs() {
-  const dimensions = [
-    { title: 'Operaciones y Ejecución', color: '#0061FC' },
-    { title: 'Marketing y Ventas', color: '#0061FC' },
-    { title: 'Administración de Recursos', color: '#A37EF7' },
-    { title: 'Madurez Digital y Disposición al Cambio', color: '#A37EF7' },
-    { title: 'Gestión del Conocimiento y Comunicación Interna', color: '#F58CF5' },
-    { title: 'Seguridad y Cumplimiento', color: '#F58CF5' },
-  ]
+  const t = useT()
+  const q = t.diag.queEs
+  const colors = ['#0061FC', '#0061FC', '#A37EF7', '#A37EF7', '#F58CF5', '#F58CF5']
 
   return (
-    <section id="que-es" className="py-24 bg-white">
+    <section id={t.ids.queEs} className="py-24 bg-white">
       <div className="max-w-6xl mx-auto px-6">
         <div className="text-center mb-16">
-          <p className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">El diagnóstico</p>
+          <p className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">{q.eyebrow}</p>
           <h2 className="reveal text-4xl md:text-5xl font-extrabold text-[#0D0D0D]">
-            Un diagnóstico profesional,<br />
-            <span className="gradient-text">con acciones concretas</span>
+            {q.title}
           </h2>
           <p className="reveal text-gray-500 mt-4 max-w-2xl mx-auto text-lg leading-relaxed">
-            Evaluación integral que combina datos cuantitativos —cuestionario a múltiples niveles de la organización— con análisis cualitativo de nuestro equipo a través de entrevistas en profundidad.
+            {q.subtitle}
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10">
-          {dimensions.map((d, i) => (
-            <div key={d.title} className={`reveal reveal-delay-${(i % 4) + 1} bg-[#F8F9FF] rounded-2xl p-5 hover:shadow-md transition-shadow duration-300`}>
-              <div className="w-3 h-3 rounded-full mb-3" style={{ background: d.color }} />
-              <p className="text-[#0D0D0D] font-semibold text-sm leading-tight">{d.title}</p>
+          {q.dimensions.map((d, i) => (
+            <div key={d} className={`reveal reveal-delay-${(i % 4) + 1} bg-[#F8F9FF] rounded-2xl p-5 hover:shadow-md transition-shadow duration-300`}>
+              <div className="w-3 h-3 rounded-full mb-3" style={{ background: colors[i] }} />
+              <p className="text-[#0D0D0D] font-semibold text-sm leading-tight">{d}</p>
             </div>
           ))}
         </div>
 
         <p className="reveal text-center text-gray-400 text-sm max-w-lg mx-auto">
-          Cada dimensión tiene un peso calibrado según su impacto real en PYMEs latinoamericanas.
+          {q.note}
         </p>
       </div>
     </section>
@@ -934,53 +925,27 @@ function DiagQueEs() {
 
 /* ─── Diag Cómo funciona ─── */
 function DiagComoFunciona() {
-  const steps = [
-    {
-      num: '1',
-      title: 'Configuración',
-      desc: 'Cargamos los datos de tu empresa y definimos quiénes participan del diagnóstico —dirección, mandos medios y operativos.',
-    },
-    {
-      num: '2',
-      title: 'Relevamiento',
-      desc: 'Cada participante completa un cuestionario online adaptado a su rol (15-20 min). El equipo de Suri realiza entrevistas en vivo con personas clave.',
-    },
-    {
-      num: '3',
-      title: 'Análisis',
-      desc: 'Procesamos las respuestas, calculamos el scoring por dimensión y nivel organizacional, y analizamos las brechas críticas.',
-    },
-    {
-      num: '4',
-      title: 'Entrega',
-      desc: 'Te entregamos un informe completo con diagnóstico, hallazgos y un roadmap priorizado de iniciativas de mejora.',
-    },
-  ]
+  const t = useT()
+  const c = t.diag.como
 
   return (
     <StepsSection
-      id="como-funciona"
+      id={t.ids.comoFunciona}
       bg="bg-[#F8F9FF]"
-      eyebrow="Metodología"
-      title={<>¿Cómo <span className="gradient-text">lo hacemos?</span></>}
-      subtitle="Cuatro pasos claros, ordenados y sin sorpresas."
-      steps={steps}
-      footerTitle="Claro · Ordenado · Medible"
-      footerText="Cada etapa tiene responsables definidos y entregables concretos que podés evaluar."
+      eyebrow={c.eyebrow}
+      title={c.title}
+      subtitle={c.subtitle}
+      steps={c.steps}
+      footerTitle={c.footerTitle}
+      footerText={c.footerText}
     />
   )
 }
 
 /* ─── Diag Entregables ─── */
 function DiagEntregables() {
-  const items = [
-    { title: 'Puntaje global de adopción tecnológica', desc: 'Nivel 1 a 4, con descripción de lo que significa para tu organización.' },
-    { title: 'Gráfico de araña por dimensión', desc: 'Visualización de scores en las 6 dimensiones evaluadas.' },
-    { title: 'Análisis de brecha dirección-operativos', desc: 'Diferencias de percepción entre niveles jerárquicos.' },
-    { title: 'Hallazgos cualitativos', desc: 'Voces anonimizadas de la organización que enriquecen el análisis.' },
-    { title: 'Roadmap en 3 horizontes', desc: 'Iniciativas priorizadas para 0-3, 3-9 y 9-18 meses.' },
-    { title: 'Plan de capacitaciones personalizado', desc: 'Recomendaciones ajustadas al perfil y brechas detectadas.' },
-  ]
+  const t = useT()
+  const e = t.diag.entregables
 
   return (
     <section className="py-24 bg-white">
@@ -988,12 +953,12 @@ function DiagEntregables() {
 
         {/* Header */}
         <div className="text-center mb-16">
-          <p className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">El entregable</p>
+          <p className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">{e.eyebrow}</p>
           <h2 className="reveal text-4xl md:text-5xl font-extrabold text-[#0D0D0D] leading-tight">
-            Qué vas a <span className="gradient-text">recibir</span>
+            {e.title}
           </h2>
           <p className="reveal text-gray-500 mt-4 max-w-xl mx-auto text-lg">
-            Cada hallazgo viene con una recomendación concreta. No cerramos en diagnóstico negativo.
+            {e.subtitle}
           </p>
         </div>
 
@@ -1002,7 +967,7 @@ function DiagEntregables() {
 
           {/* Left — deliverable list */}
           <div className="flex flex-col gap-3">
-            {items.map((item, i) => (
+            {e.items.map((item, i) => (
               <div key={item.title} className={`reveal reveal-delay-${Math.min(i + 1, 6)} flex items-start gap-4 bg-[#F8F9FF] rounded-2xl px-5 py-4 hover:shadow-md transition-shadow duration-300`}>
                 <div className="mt-1 flex-shrink-0 w-5 h-5 rounded-full gradient-bg" />
                 <div>
@@ -1012,17 +977,17 @@ function DiagEntregables() {
               </div>
             ))}
             <a
-              href="#contacto-diagnostico"
+              href={`#${t.ids.contactoDiag}`}
               className="reveal mt-2 inline-block px-8 py-4 rounded-full gradient-bg text-white font-bold text-base hover:opacity-90 transition-all duration-200 text-center"
             >
-              Solicitar diagnóstico
+              {e.cta}
             </a>
           </div>
 
           {/* Right — screenshot */}
           <div className="reveal">
             <div className="rounded-2xl overflow-hidden shadow-lg border border-gray-100 hover:shadow-xl transition-shadow duration-300">
-              <img src="/scoring_5.webp" width="983" height="889" loading="lazy" decoding="async" alt="Informe de diagnóstico con el detalle del puntaje por dimensión" className="w-full h-auto" />
+              <img src="/scoring_5.webp" width="983" height="889" loading="lazy" decoding="async" alt={e.imgAlt} className="w-full h-auto" />
             </div>
           </div>
 
@@ -1034,23 +999,19 @@ function DiagEntregables() {
 
 /* ─── Diag Más que un autodiagnóstico ─── */
 function DiagAutodiagnostico() {
-  const views = [
-    { title: 'Cuestionario por rol', desc: 'Dirección, mandos medios y operativos responden por separado, y comparamos sus respuestas.' },
-    { title: 'Entrevistas en profundidad', desc: 'Nuestro equipo conversa con personas clave para entender el porqué detrás de los números.' },
-    { title: 'Análisis externo', desc: 'Cruzamos todo con nuestra experiencia para detectar brechas que desde adentro cuesta ver.' },
-  ]
+  const a = useT().diag.auto
 
   return (
     <section className="py-24 bg-[#F8F9FF]">
       <div className="max-w-6xl mx-auto px-6">
         <SectionHeader
-          eyebrow="Nuestro enfoque"
-          title={<>Más que un <span className="gradient-text">autodiagnóstico</span></>}
-          subtitle="Los cuestionarios de autodiagnóstico son un buen primer paso, pero tienen un límite: muestran cómo se percibe la empresa a sí misma, y esa percepción no siempre coincide con la realidad. Por eso nuestro diagnóstico combina tres miradas."
+          eyebrow={a.eyebrow}
+          title={a.title}
+          subtitle={a.subtitle}
         />
-        <CardGrid items={views} cardBg="bg-white" />
+        <CardGrid items={a.views} cardBg="bg-white" />
         <p className="reveal text-center text-gray-600 text-lg font-medium mt-10 max-w-2xl mx-auto">
-          El resultado no es un puntaje para archivar, sino una hoja de ruta con iniciativas priorizadas.
+          {a.closing}
         </p>
       </div>
     </section>
@@ -1059,46 +1020,24 @@ function DiagAutodiagnostico() {
 
 /* ─── Diag Contact ─── */
 function DiagContact() {
-  const [form, setForm] = useState({ name: '', email: '', message: '' })
-  const [status, setStatus] = useState(null)
-
-  const handleChange = e => setForm(f => ({ ...f, [e.target.name]: e.target.value }))
-
-  const handleSubmit = async e => {
-    e.preventDefault()
-    setStatus('sending')
-    try {
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: form.name,
-          email: form.email,
-          message: `[Diagnóstico de Adopción Tecnológica]\n\n${form.message}`,
-        }),
-      })
-      if (res.ok) {
-        setStatus('ok'); setForm({ name: '', email: '', message: '' })
-        track('generate_lead', { form_name: 'Diagnóstico', page_path: window.location.pathname })
-      }
-      else setStatus('error')
-    } catch { setStatus('error') }
-  }
+  const t = useT()
+  const c = t.contact
+  const d = t.diag.contact
 
   return (
-    <section id="contacto-diagnostico" className="relative py-24 overflow-hidden noise">
+    <section id={t.ids.contactoDiag} className="relative py-24 overflow-hidden noise">
       <div className="absolute inset-0 gradient-bg" />
       <div className="absolute top-0 left-1/4 w-96 h-96 rounded-full bg-white/10 blur-3xl animate-float" />
       <div className="absolute bottom-0 right-1/4 w-64 h-64 rounded-full bg-white/10 blur-3xl" />
 
       <div className="relative max-w-5xl mx-auto px-6">
         <div className="text-center text-white mb-14">
-          <p className="reveal text-white/70 font-semibold tracking-widest text-sm uppercase mb-4">¿Listo para medir?</p>
+          <p className="reveal text-white/70 font-semibold tracking-widest text-sm uppercase mb-4">{d.eyebrow}</p>
           <h2 className="reveal text-4xl md:text-5xl font-extrabold mb-4 leading-tight">
-            ¿Listo para medir tu adopción tecnológica?
+            {d.title}
           </h2>
           <p className="reveal text-white/75 text-lg max-w-xl mx-auto">
-            Contactanos para coordinar el diagnóstico de tu empresa. En menos de un mes vamos a estar cambiando la forma de trabajar en tu empresa.
+            {d.subtitle}
           </p>
         </div>
 
@@ -1110,22 +1049,11 @@ function DiagContact() {
                   <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
                 </svg>
               </div>
-              <h3 className="text-2xl font-bold mb-3">Hacé el diagnóstico inicial</h3>
+              <h3 className="text-2xl font-bold mb-3">{d.startTitle}</h3>
               <p className="text-white/70 text-sm leading-relaxed mb-6">
-                Respondé las preguntas iniciales sobre tu empresa y obtené un mapa de tu adopción tecnológica en minutos. Sin reuniones, sin compromisos.
+                {d.startText}
               </p>
-              <ul className="flex flex-col gap-3">
-                {['Menos de 20 minutos', 'Resultados inmediatos y personalizados', 'Sin registrarse ni dar datos de pago'].map(item => (
-                  <li key={item} className="flex items-center gap-3 text-sm text-white/80">
-                    <div className="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center flex-shrink-0">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-3 h-3">
-                        <polyline points="20 6 9 17 4 12"/>
-                      </svg>
-                    </div>
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <CheckList items={d.startBullets} />
             </div>
             <a
               href="https://diagnostico.suri.lat"
@@ -1134,56 +1062,32 @@ function DiagContact() {
               rel="noopener noreferrer"
               className="w-full text-center py-4 rounded-xl bg-white text-[#0061FC] font-bold text-sm hover:scale-[1.02] transition-transform duration-200 shadow-lg"
             >
-              Empezar diagnóstico →
+              {d.startCta}
             </a>
           </div>
 
-          <div id="escribinos" className="reveal reveal-delay-1 bg-white rounded-3xl p-8 flex flex-col scroll-mt-24">
+          <div id={t.ids.escribinos} className="reveal reveal-delay-1 bg-white rounded-3xl p-8 flex flex-col scroll-mt-24">
             <div className="mb-6">
               <div className="w-12 h-12 rounded-2xl bg-[#F8F9FF] flex items-center justify-center mb-4">
                 <svg viewBox="0 0 24 24" fill="none" stroke="#0061FC" strokeWidth="1.8" className="w-6 h-6">
                   <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
                 </svg>
               </div>
-              <h3 className="text-xl font-bold text-[#0D0D0D] mb-2">Escribinos</h3>
-              <p className="text-gray-500 text-sm">Te respondemos dentro de las 24 horas hábiles.</p>
+              <h3 className="text-xl font-bold text-[#0D0D0D] mb-2">{c.writeTitle}</h3>
+              <p className="text-gray-500 text-sm">{c.writeText}</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <div>
-                <label htmlFor="diag-name" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Nombre</label>
-                <input type="text" id="diag-name" name="name" autoComplete="name" required value={form.name} onChange={handleChange} placeholder="Tu nombre"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#A37EF7]/40 focus:border-[#A37EF7] transition-all" />
-              </div>
-              <div>
-                <label htmlFor="diag-email" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Correo electrónico</label>
-                <input type="email" id="diag-email" name="email" autoComplete="email" required value={form.email} onChange={handleChange} placeholder="tu@empresa.com"
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#A37EF7]/40 focus:border-[#A37EF7] transition-all" />
-              </div>
-              <div>
-                <label htmlFor="diag-message" className="block text-xs font-semibold text-gray-500 mb-1.5 uppercase tracking-wide">Comentario</label>
-                <textarea id="diag-message" name="message" required rows={3} value={form.message} onChange={handleChange} placeholder="Contanos brevemente tu empresa y situación..."
-                  className="w-full px-4 py-3 rounded-xl border border-gray-200 text-sm text-gray-800 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#A37EF7]/40 focus:border-[#A37EF7] transition-all resize-none" />
-              </div>
-
-              {status === 'ok' && <p className="text-green-600 text-sm font-medium text-center py-2">✓ Mensaje enviado. ¡Nos ponemos en contacto pronto!</p>}
-              {status === 'error' && <p className="text-red-500 text-sm text-center py-2">Hubo un error al enviar. Intentá de nuevo o escribinos a <span className="font-semibold">info@suri.lat</span></p>}
-
-              <button type="submit" disabled={status === 'sending'}
-                className="w-full py-3.5 rounded-xl gradient-bg text-white font-bold text-sm hover:opacity-90 transition-all disabled:opacity-60 disabled:cursor-not-allowed">
-                {status === 'sending' ? 'Enviando...' : 'Solicitar diagnóstico'}
-              </button>
-            </form>
+            <ContactForm
+              idPrefix="diag"
+              messagePh={d.messagePh}
+              submitLabel={d.send}
+              source="Diagnóstico de Adopción Tecnológica"
+              formName="Diagnóstico"
+            />
           </div>
         </div>
 
-        <div className="reveal mt-12 flex flex-wrap justify-center gap-8 text-white/60 text-sm">
-          <a href="https://www.suri.lat" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">www.suri.lat</a>
-          <span className="text-white/30">·</span>
-          <a href="mailto:info@suri.lat" className="hover:text-white transition-colors">info@suri.lat</a>
-          <span className="text-white/30">·</span>
-          <a href="https://www.linkedin.com/company/suri-ia/" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">LinkedIn</a>
-        </div>
+        <ContactLinks />
       </div>
     </section>
   )
@@ -1195,6 +1099,7 @@ function DiagContact() {
 
 function HomePage() {
   useReveal()
+  const t = useT()
   return (
     <>
       <Hero />
@@ -1204,10 +1109,10 @@ function HomePage() {
       <HowWeWork />
       <ForWhom />
       <FaqSection
-        faqs={homeFaqs}
+        faqs={t.faqs.homeFaqs}
         bg="bg-white"
-        eyebrow="Preguntas frecuentes"
-        title={<>Lo que más <span className="gradient-text">nos preguntan</span></>}
+        eyebrow={t.home.faq.eyebrow}
+        title={t.home.faq.title}
         fix
       />
       <Contact fix />
@@ -1217,6 +1122,7 @@ function HomePage() {
 
 function DiagnosticoPage() {
   useReveal()
+  const t = useT()
   return (
     <>
       <DiagHero />
@@ -1224,7 +1130,7 @@ function DiagnosticoPage() {
       <DiagAutodiagnostico />
       <DiagComoFunciona />
       <DiagQueEs />
-      <FaqSection faqs={diagnosticoFaqs} bg="bg-white" />
+      <FaqSection faqs={t.faqs.diagnosticoFaqs} bg="bg-white" />
       <DiagContact />
     </>
   )
@@ -1248,61 +1154,39 @@ function Callout({ title, text, bg = 'bg-white' }) {
   )
 }
 
+const TOOLS = ['n8n', 'Make', 'Zapier', 'OpenAI', 'ChatGPT', 'Claude', 'Gemini', 'Grok', 'Google Workspace']
+
 function AutomatizacionPage() {
   useReveal()
-
-  const areas = [
-    { title: 'Administración y facturación', desc: 'Carga de comprobantes, conciliaciones, recordatorios de cobro y reportes que hoy se arman a mano.' },
-    { title: 'Ventas y CRM', desc: 'Registro automático de leads, seguimiento de oportunidades y asignación de consultas al vendedor que corresponde.' },
-    { title: 'Atención al cliente', desc: 'Respuestas iniciales a consultas frecuentes, derivación al área correcta y asistentes con IA.' },
-    { title: 'Operaciones', desc: 'Alertas de stock, actualización de planillas y sincronización entre sistemas que hoy no se hablan.' },
-    { title: 'Documentos e información interna', desc: 'Clasificación de documentos, extracción de datos de PDFs y mails, y resúmenes automáticos con IA.' },
-    { title: 'Reportes', desc: 'Tableros que se actualizan solos, en lugar de consolidar planillas cada semana.' },
-  ]
-
-  const tools = ['n8n', 'Make', 'Zapier', 'OpenAI', 'ChatGPT', 'Claude', 'Gemini', 'Grok', 'Google Workspace']
-
-  const modes = [
-    { title: 'Desarrollo SURI', desc: 'Nosotros diseñamos, construimos e implementamos la automatización de punta a punta. Te entregamos el flujo funcionando, documentado y medido.' },
-    { title: 'Mentoría técnica', desc: 'Si tu empresa tiene gente con ganas de desarrollar sus propias automatizaciones, los acompañamos: revisamos el diseño, destrabamos problemas y transferimos el conocimiento para que el equipo gane autonomía.' },
-    { title: 'Mantenimiento continuo', desc: 'Las automatizaciones necesitan ajustes cuando cambian los procesos o las herramientas. Nos ocupamos de que todo lo que implementamos siga funcionando.' },
-  ]
-
-  const steps = [
-    { title: 'Identificamos tareas repetitivas', desc: 'Analizamos tu operación y mapeamos los procesos que consumen tiempo sin aportar valor diferencial. Priorizamos por impacto y facilidad de implementación.' },
-    { title: 'Diseñamos flujos inteligentes', desc: 'Definimos qué se automatiza, cómo se conecta con tus sistemas actuales y qué métricas vamos a medir para saber si funcionó.' },
-    { title: 'Implementamos y escalamos', desc: 'Ponemos los flujos en producción, medimos el impacto real y escalamos lo que funciona.' },
-  ]
+  const t = useT()
+  const p = t.automatizacion
 
   return (
     <>
       <PageHero
-        tags={['IMPLEMENTACIÓN']}
-        title="Automatización de procesos con IA para pymes"
-        subtitle="Convertimos las tareas manuales que frenan a tu equipo en flujos automáticos que funcionan solos. Vos definís qué querés resolver; lo diseñamos, lo construimos y lo dejamos funcionando."
-        primary={{ label: 'Quiero automatizar', href: '#contacto' }}
-        secondary={{ label: 'Ver cómo trabajamos', href: '#proceso' }}
+        tags={p.hero.tags}
+        title={p.hero.title}
+        subtitle={p.hero.subtitle}
+        primary={{ label: p.hero.primary, href: `#${t.ids.contacto}` }}
+        secondary={{ label: p.hero.secondary, href: `#${t.ids.proceso}` }}
       />
       <ProblemSection
-        eyebrow="El problema"
-        title={<>Tu equipo no debería estar <span className="gradient-text">copiando datos de un lado a otro</span></>}
-        paragraphs={[
-          'En la mayoría de las pymes hay horas que se van todos los días en tareas que no necesitan criterio humano: pasar pedidos de un sistema a otro, cargar facturas, responder siempre las mismas consultas, armar el mismo reporte cada lunes. Son tareas necesarias, pero no hacen crecer a la empresa.',
-          'Automatizarlas no requiere cambiar todos tus sistemas ni contratar un equipo técnico. Requiere entender bien el proceso, elegir la herramienta correcta y conectarla con lo que ya usás.',
-        ]}
+        eyebrow={p.problem.eyebrow}
+        title={p.problem.title}
+        paragraphs={p.problem.paragraphs}
       />
       <section className="py-24 bg-white">
         <div className="max-w-6xl mx-auto px-6">
           <SectionHeader
-            eyebrow="Qué automatizamos"
-            title={<>Procesos que automatizamos en <span className="gradient-text">empresas como la tuya</span></>}
+            eyebrow={p.areas.eyebrow}
+            title={p.areas.title}
           />
-          <CardGrid items={areas} />
+          <CardGrid items={p.areas.items} />
           <div className="reveal mt-12 text-center">
-            <p className="text-gray-500 text-sm mb-4">Trabajamos con herramientas como</p>
+            <p className="text-gray-500 text-sm mb-4">{p.areas.toolsLabel}</p>
             <ul className="flex flex-wrap justify-center gap-3">
-              {tools.map(t => (
-                <li key={t} className="px-4 py-2 rounded-full bg-[#F8F9FF] border border-[#0061FC]/10 text-[#0D0D0D] text-sm font-semibold">{t}</li>
+              {TOOLS.map(tool => (
+                <li key={tool} className="px-4 py-2 rounded-full bg-[#F8F9FF] border border-[#0061FC]/10 text-[#0D0D0D] text-sm font-semibold">{tool}</li>
               ))}
             </ul>
           </div>
@@ -1311,30 +1195,30 @@ function AutomatizacionPage() {
       <section className="py-24 bg-[#F8F9FF]">
         <div className="max-w-6xl mx-auto px-6">
           <SectionHeader
-            eyebrow="Formas de trabajo"
-            title={<>Lo hacemos nosotros, <span className="gradient-text">o acompañamos a tu equipo</span></>}
+            eyebrow={p.modes.eyebrow}
+            title={p.modes.title}
           />
-          <CardGrid items={modes} cardBg="bg-white" />
+          <CardGrid items={p.modes.items} cardBg="bg-white" />
         </div>
       </section>
       <StepsSection
-        id="proceso"
-        eyebrow="Metodología"
-        title={<>Un proceso claro <span className="gradient-text">en tres pasos</span></>}
-        steps={steps}
-        footerTitle="Claro · Ordenado · Medible"
-        footerText="Cada proyecto tiene métricas definidas, plazos concretos y entregables que podés evaluar."
+        id={t.ids.proceso}
+        eyebrow={p.steps.eyebrow}
+        title={p.steps.title}
+        steps={p.steps.items}
+        footerTitle={p.steps.footerTitle}
+        footerText={p.steps.footerText}
       />
       <Callout
         bg="bg-white"
-        title="¿No sabés por dónde empezar?"
-        text="Si todavía no tenés claro qué conviene automatizar primero, el [Diagnóstico de madurez digital](/diagnostico) te da un mapa de oportunidades con el impacto estimado de cada una."
+        title={p.callout.title}
+        text={p.callout.text}
       />
-      <FaqSection faqs={automatizacionFaqs} bg="bg-white" />
+      <FaqSection faqs={t.faqs.automatizacionFaqs} bg="bg-white" />
       <Contact
-        eyebrow="¿Empezamos?"
-        title="Contanos qué tarea querés sacarle de encima a tu equipo"
-        subtitle="Agendá una llamada de 30 minutos, sin compromiso, o escribinos y te respondemos dentro de las 24 horas hábiles."
+        eyebrow={p.contact.eyebrow}
+        title={p.contact.title}
+        subtitle={p.contact.subtitle}
         source="Automatización de procesos"
       />
     </>
@@ -1343,77 +1227,63 @@ function AutomatizacionPage() {
 
 function CapacitacionPage() {
   useReveal()
-
-  const approach = [
-    { title: 'Ejemplos del día a día de tu equipo', desc: 'Antes de cada capacitación relevamos qué hace cada área, para practicar con tareas reales y no con ejemplos genéricos.' },
-    { title: 'Herramientas que ya están a mano', desc: 'Trabajamos con asistentes de IA generativa de uso común, como ChatGPT y Claude.' },
-    { title: 'Criterio, no solo trucos', desc: 'Enseñamos cuándo conviene usar IA, cuándo no, y cómo revisar lo que produce. Incluye buenas prácticas de privacidad y uso responsable de la información de la empresa.' },
-    { title: 'Aplicación inmediata', desc: 'Cada participante se lleva ideas y recursos para usar al día siguiente.' },
-  ]
-
-  const formats = [
-    { title: 'Curso general de IA aplicada', desc: 'Fundamentos de inteligencia artificial para toda la organización: qué es, qué puede hacer hoy, cómo escribir buenas instrucciones y cómo integrarla al trabajo diario. El curso básico se dicta en 3 jornadas.' },
-    { title: 'Cursos a medida por área', desc: 'Formación específica para un equipo o sector (administración, ventas, marketing, recursos humanos, operaciones), diseñada a partir de sus procesos y desafíos.' },
-    { title: 'Kit de recursos', desc: 'Consejos, herramientas e ideas que el equipo puede aplicar de inmediato y consultar después de la capacitación.' },
-  ]
+  const t = useT()
+  const p = t.capacitacion
 
   return (
     <>
       <PageHero
-        tags={['CAPACITACIÓN IA']}
-        title="Capacitación en inteligencia artificial para empresas"
-        subtitle="Enseñamos haciendo, no explicando. Entrenamos a tu equipo para usar la IA en su trabajo de todos los días, con ejemplos reales de tu empresa."
-        primary={{ label: 'Quiero capacitar a mi equipo', href: '#contacto' }}
-        secondary={{ label: 'Ver modalidades', href: '#modalidades' }}
+        tags={p.hero.tags}
+        title={p.hero.title}
+        subtitle={p.hero.subtitle}
+        primary={{ label: p.hero.primary, href: `#${t.ids.contacto}` }}
+        secondary={{ label: p.hero.secondary, href: `#${t.ids.modalidades}` }}
       />
       <ProblemSection
-        eyebrow="El problema"
-        title={<>Todos hablan de IA. <span className="gradient-text">Pocos equipos saben usarla bien.</span></>}
-        paragraphs={[
-          'La mayoría de las personas ya probó ChatGPT u otra herramienta de IA, pero pocas la usan de forma consistente para trabajar mejor. Sin una guía, cada uno la prueba por su cuenta, los resultados son desparejos y la empresa no aprovecha lo que la IA ya puede hacer hoy.',
-          'Una buena capacitación no es una charla sobre el futuro de la tecnología. Es una sesión de trabajo donde tu equipo sale sabiendo resolver tareas concretas más rápido.',
-        ]}
+        eyebrow={p.problem.eyebrow}
+        title={p.problem.title}
+        paragraphs={p.problem.paragraphs}
       />
       <section className="py-24 bg-white">
         <div className="max-w-6xl mx-auto px-6">
           <SectionHeader
-            eyebrow="Nuestro enfoque"
-            title={<>80% práctica, <span className="gradient-text">con tus propios casos</span></>}
+            eyebrow={p.approach.eyebrow}
+            title={p.approach.title}
           />
-          <CardGrid items={approach} cols="lg:grid-cols-4" />
+          <CardGrid items={p.approach.items} cols="lg:grid-cols-4" />
         </div>
       </section>
-      <section id="modalidades" className="py-24 bg-[#F8F9FF]">
+      <section id={t.ids.modalidades} className="py-24 bg-[#F8F9FF]">
         <div className="max-w-6xl mx-auto px-6">
           <SectionHeader
-            eyebrow="Modalidades"
-            title={<>Formatos de <span className="gradient-text">capacitación</span></>}
-            subtitle="Presencial en Buenos Aires o virtual, según lo que necesite tu equipo. Grupos de hasta 15 personas para que todos practiquen."
+            eyebrow={p.formats.eyebrow}
+            title={p.formats.title}
+            subtitle={p.formats.subtitle}
           />
-          <CardGrid items={formats} cardBg="bg-white" />
+          <CardGrid items={p.formats.items} cardBg="bg-white" />
         </div>
       </section>
       <section className="py-24 bg-white">
         <div className="max-w-3xl mx-auto px-6 text-center">
-          <p className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">Para quién es</p>
+          <p className="reveal text-[#0061FC] font-semibold tracking-widest text-sm uppercase mb-4">{p.forWhom.eyebrow}</p>
           <h2 className="reveal text-4xl md:text-5xl font-extrabold text-[#0D0D0D] leading-tight mb-6">
-            Pensada para equipos <span className="gradient-text">que no son técnicos</span>
+            {p.forWhom.title}
           </h2>
           <p className="reveal text-gray-500 text-lg leading-relaxed">
-            No hace falta saber programar ni tener experiencia previa con IA. La capacitación está pensada para equipos de negocio, líderes que quieren entender cómo aplicar la IA en su área y empresas que quieren que la adopción sea ordenada y no improvisada.
+            {p.forWhom.text}
           </p>
         </div>
       </section>
       <Callout
         bg="bg-white"
-        title="Después de la capacitación"
-        text="Si durante la capacitación aparecen procesos que conviene automatizar, podemos ayudarte a [implementarlos](/automatizacion-de-procesos). Y si querés medir el punto de partida de toda la organización, el [Diagnóstico de madurez digital](/diagnostico) incluye un plan de capacitaciones personalizado."
+        title={p.callout.title}
+        text={p.callout.text}
       />
-      <FaqSection faqs={capacitacionFaqs} bg="bg-white" />
+      <FaqSection faqs={t.faqs.capacitacionFaqs} bg="bg-white" />
       <Contact
-        eyebrow="¿Empezamos?"
-        title="Capacitá a tu equipo para trabajar con IA"
-        subtitle="Agendá una llamada de 30 minutos o escribinos y armamos una propuesta para tu equipo."
+        eyebrow={p.contact.eyebrow}
+        title={p.contact.title}
+        subtitle={p.contact.subtitle}
         source="Capacitación IA"
       />
     </>
@@ -1422,58 +1292,54 @@ function CapacitacionPage() {
 
 function NosotrosPage() {
   useReveal()
-
-  const principles = [
-    { title: 'Claro', desc: 'Explicamos qué vamos a hacer y por qué, sin jerga técnica.' },
-    { title: 'Ordenado', desc: 'Cada proyecto tiene etapas, plazos y entregables definidos.' },
-    { title: 'Medible', desc: 'Definimos desde el principio cómo vamos a saber si funcionó.' },
-  ]
+  const t = useT()
+  const lang = useLang()
+  const p = t.nosotros
 
   const initials = name => name.split(' ').map(w => w[0]).join('')
+  const team = founders.map(f => (lang !== 'es' && f[lang] ? { ...f, ...f[lang] } : f))
 
   return (
     <>
       <PageHero
-        tags={['NOSOTROS']}
-        title="Quiénes somos"
-        subtitle="SURI nace para que las empresas usen la inteligencia artificial con criterio: donde suma, medida y explicada para que el equipo la entienda."
-        primary={{ label: 'Hablemos', href: '#contacto' }}
-        secondary={{ label: 'Conocé al equipo', href: '#equipo' }}
+        tags={p.hero.tags}
+        title={p.hero.title}
+        subtitle={p.hero.subtitle}
+        primary={{ label: p.hero.primary, href: `#${t.ids.contacto}` }}
+        secondary={{ label: p.hero.secondary, href: `#${t.ids.equipo}` }}
       />
       <ProblemSection
-        eyebrow="Por qué existe SURI"
-        title={<>La IA es un medio, <span className="gradient-text">no un fin</span></>}
-        paragraphs={[
-          'SURI empezó en 2025 en Buenos Aires. Veíamos que muchas empresas querían usar IA pero no sabían por dónde empezar, o probaban herramientas sueltas que nunca terminaban de integrarse a su operación. Decidimos armar una consultora que primero entiende cómo trabaja cada equipo y después propone soluciones concretas y medibles.',
-        ]}
+        eyebrow={p.problem.eyebrow}
+        title={p.problem.title}
+        paragraphs={p.problem.paragraphs}
       />
       <section className="py-24 bg-white">
         <div className="max-w-6xl mx-auto px-6">
           <SectionHeader
-            eyebrow="Cómo pensamos"
-            title={<>Claro, ordenado <span className="gradient-text">y medible</span></>}
+            eyebrow={p.principles.eyebrow}
+            title={p.principles.title}
           />
-          <CardGrid items={principles} />
+          <CardGrid items={p.principles.items} />
         </div>
       </section>
-      <section id="equipo" className="py-24 bg-[#F8F9FF]">
+      <section id={t.ids.equipo} className="py-24 bg-[#F8F9FF]">
         <div className="max-w-4xl mx-auto px-6">
           <SectionHeader
-            eyebrow="Equipo"
-            title={<>Quiénes están <span className="gradient-text">detrás</span></>}
+            eyebrow={p.team.eyebrow}
+            title={p.team.title}
           />
           <div className="grid sm:grid-cols-2 gap-6">
-            {founders.map((f, i) => (
+            {team.map((f, i) => (
               <div key={f.name} className={`reveal reveal-delay-${i + 1} bg-white rounded-2xl p-8 shadow-sm`}>
                 <div className="w-16 h-16 rounded-full gradient-bg flex items-center justify-center text-white text-xl font-extrabold mb-5" aria-hidden="true">
                   {initials(f.name)}
                 </div>
                 <h3 className="font-bold text-[#0D0D0D] text-xl">{f.name}</h3>
                 <p className="text-[#0061FC] font-semibold text-sm mt-1">{f.role}</p>
-                {f.bio.map(p => (
-                  <p key={p} className="text-gray-500 text-sm leading-relaxed mt-4">
+                {f.bio.map(para => (
+                  <p key={para} className="text-gray-500 text-sm leading-relaxed mt-4">
                     {f.org
-                      ? p.split(f.org.name).map((part, j) => (
+                      ? para.split(f.org.name).map((part, j) => (
                           <Fragment key={j}>
                             {j > 0 && (
                               <a href={f.org.url} target="_blank" rel="noopener noreferrer" className="text-[#0061FC] font-semibold hover:underline">
@@ -1483,7 +1349,7 @@ function NosotrosPage() {
                             {part}
                           </Fragment>
                         ))
-                      : p}
+                      : para}
                   </p>
                 ))}
                 {f.linkedin && (
@@ -1497,15 +1363,16 @@ function NosotrosPage() {
         </div>
       </section>
       <Contact
-        eyebrow="Contacto"
-        title="¿Hablamos?"
-        subtitle="Contanos qué querés resolver y te decimos cómo te podemos ayudar."
+        eyebrow={p.contact.eyebrow}
+        title={p.contact.title}
+        subtitle={p.contact.subtitle}
         source="Nosotros"
       />
     </>
   )
 }
 
+// One prerendered 404 serves every missing URL, so it speaks both languages
 function NotFoundPage() {
   return (
     <section className="relative min-h-screen flex items-center overflow-hidden noise">
@@ -1519,13 +1386,27 @@ function NotFoundPage() {
         <a href="/" className="px-8 py-4 rounded-full bg-white text-[#0061FC] font-bold text-base hover:scale-105 transition-transform duration-200 shadow-lg">
           Volver al inicio
         </a>
+        <p lang="en" className="mt-12 text-sm text-white/70">
+          Page not found. <a href="/en" hrefLang="en" className="font-semibold text-white underline">Go to the English homepage</a>
+        </p>
       </div>
     </section>
   )
 }
 
 /* ─── App shell ─── */
+const pageComponents = {
+  home: HomePage,
+  diagnostico: DiagnosticoPage,
+  automatizacion: AutomatizacionPage,
+  capacitacion: CapacitacionPage,
+  nosotros: NosotrosPage,
+}
+
 export function AppShell() {
+  const { pathname } = useLocation()
+  const lang = langOf(pathname)
+
   // Ritmo animations: browser only, loaded after hydration so it never touches the prerendered markup
   // before React does. The script starts itself on load (window.Ritmo.init) and is idempotent.
   useEffect(() => {
@@ -1533,19 +1414,19 @@ export function AppShell() {
   }, [])
 
   return (
-    <div className="font-sans">
-      <ScrollToTop />
-      <Navbar />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/diagnostico" element={<DiagnosticoPage />} />
-        <Route path="/automatizacion-de-procesos" element={<AutomatizacionPage />} />
-        <Route path="/capacitacion-ia" element={<CapacitacionPage />} />
-        <Route path="/nosotros" element={<NosotrosPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
-      <Footer />
-    </div>
+    <LangProvider value={lang}>
+      <div className="font-sans">
+        <ScrollToTop />
+        <Navbar />
+        <Routes>
+          {Object.entries(pageComponents).flatMap(([key, Page]) =>
+            LANGS.map(l => <Route key={`${key}-${l}`} path={routes[key][l]} element={<Page />} />)
+          )}
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+        <Footer />
+      </div>
+    </LangProvider>
   )
 }
 
