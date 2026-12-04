@@ -795,8 +795,7 @@ function Contact({ eyebrow, title, subtitle, source, fix = false }) {
                   <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
                 </svg>
               </div>
-              <h3 className="text-xl font-bold text-[#0D0D0D] mb-2">{c.writeTitle}</h3>
-              <p className="text-gray-500 text-sm">{c.writeText}</p>
+              <h3 className="text-xl font-bold text-[#0D0D0D]">{c.writeTitle}</h3>
             </div>
 
             <ContactForm
@@ -1073,8 +1072,7 @@ function DiagContact() {
                   <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
                 </svg>
               </div>
-              <h3 className="text-xl font-bold text-[#0D0D0D] mb-2">{c.writeTitle}</h3>
-              <p className="text-gray-500 text-sm">{c.writeText}</p>
+              <h3 className="text-xl font-bold text-[#0D0D0D]">{c.writeTitle}</h3>
             </div>
 
             <ContactForm
